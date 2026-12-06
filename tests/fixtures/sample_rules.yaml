@@ -1,0 +1,12 @@
+defaults:
+  mode: cut
+  padding:
+    cut: 0.03
+    mute: 0.05
+
+rules:
+  - name: oreo-cookie
+    words:
+      - oreo
+      - [cookie, cookies]
+    remove_index: 0

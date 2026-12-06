@@ -1,0 +1,48 @@
+# Rules config for bowdler. Just the words/phrases to remove and
+# the cut/mute defaults — audio, transcript, and output paths are passed
+# on the command line (--audio, --transcript, --rules; --output is
+# optional and defaults to "<audio's dir>/<audio's name>-clean.<ext>").
+#
+# `defaults.mode` is the action (cut | mute | beep | replace) for rules
+# that don't set their own; --mode on the CLI forces one for every rule.
+# `defaults.padding` sets how much extra audio to pad around each removed
+# word (seconds): `cut` for cuts, `mute` for mute/beep/replace.
+defaults:
+  mode: cut
+  padding:
+    cut: 0.03
+    mute: 0.05
+
+rules:
+  # Phrase rule: only removes "oreo" when immediately followed by "cookie"
+  # or "cookies". A standalone "oreo" elsewhere is left untouched.
+  - name: oreo-cookie
+    words:
+      - oreo
+      - [cookie, cookies]
+    remove_index: 0
+
+  # Single-word rule: matches (and removes) this word everywhere, including
+  # misspellings/variants WhisperX might produce. This one is bleeped
+  # instead of cut, with a bit more padding than the default.
+  - words:
+      - [badword, badwerd, bad-word]
+    remove_index: 0
+    action: beep
+    padding: 0.08
+
+  # Replace: play your own clip instead (relative to this rules file).
+  # - words: [darn]
+  #   remove_index: 0
+  #   action: replace
+  #   replace_with: clips/gosh.wav
+
+  # Wildcard ("*") matches any single word — useful when there can be an
+  # unpredictable word in between two fixed ones. Only "oreo" is removed
+  # here; the word in between and "cookie" both stay.
+  - name: oreo-any-cookie
+    words:
+      - oreo
+      - "*"
+      - [cookie, cookies]
+    remove_index: 0

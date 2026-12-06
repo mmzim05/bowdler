@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>bowdler</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="run">Run</button>
+    <button class="tab-btn" data-tab="rules">Rules</button>
+    <span class="tabs-spacer"></span>
+    <span id="version-label" class="version-label"></span>
+    <button class="btn" id="btn-update" hidden>Check for updates</button>
+  </nav>
+
+  <main>
+    <section id="tab-run" class="tab-panel active">
+      <div class="card">
+        <div class="field-row">
+          <label>Audiobook</label>
+          <input id="f-audio" type="text" readonly placeholder="No file selected">
+          <button class="btn" id="btn-pick-audio">Browse&hellip;</button>
+        </div>
+        <div class="field-row">
+          <label>Transcript</label>
+          <input id="f-transcript" type="text" readonly placeholder="None (Run will transcribe automatically)">
+          <button class="btn" id="btn-pick-transcript">Browse&hellip;</button>
+          <button class="btn accent" id="btn-transcribe">Transcribe&hellip;</button>
+        </div>
+        <div class="field-row">
+          <label>Rules file</label>
+          <input id="f-rules" type="text" readonly placeholder="No file selected">
+          <button class="btn" id="btn-pick-rules">Browse&hellip;</button>
+        </div>
+        <div class="field-row">
+          <label>Output</label>
+          <input id="f-output" type="text" readonly placeholder="Auto-generated from audiobook">
+          <button class="btn" id="btn-pick-output">Browse&hellip;</button>
+        </div>
+      </div>
+
+      <div class="card row-card">
+        <div class="mode-toggle" title="Per rule uses each rule's own action from the Rules tab; the others force every rule to that action.">
+          <span class="field-label">Action</span>
+          <label class="pill"><input type="radio" name="mode" value="" checked><span>Per rule</span></label>
+          <label class="pill"><input type="radio" name="mode" value="cut"><span>Cut</span></label>
+          <label class="pill"><input type="radio" name="mode" value="mute"><span>Mute</span></label>
+          <label class="pill"><input type="radio" name="mode" value="beep"><span>Beep</span></label>
+        </div>
+        <div class="search-group">
+          <input id="f-search" type="text" placeholder="Search word&hellip;">
+          <button class="btn" id="btn-inspect">Inspect</button>
+        </div>
+      </div>
+
+      <div class="card row-card">
+        <label class="check" title="Transcribes the filtered output and compares it with the original: anything that slipped through, or a leftover sound at an edit, gets reported.">
+          <input type="checkbox" id="f-verify" checked><span>Verify output (re-transcribes it)</span>
+        </label>
+        <label class="check" title="If verify finds leaks or leftover fragments, filter again with them added, then verify once more.">
+          <input type="checkbox" id="f-autofix" checked><span>Auto-fix what verify finds</span>
+        </label>
+      </div>
+
+      <div class="actions-row">
+        <button class="btn" id="btn-dryrun">Dry Run</button>
+        <button class="btn accent" id="btn-run">Run</button>
+        <button class="btn danger" id="btn-cancel" disabled>Cancel</button>
+        <button class="btn" id="btn-copy-log">Copy Log</button>
+      </div>
+
+      <div class="progress-row">
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+        <span id="status-label" class="status-label">Idle</span>
+      </div>
+
+      <div class="card log-card">
+        <div id="log" class="log"></div>
+      </div>
+    </section>
+
+    <section id="tab-rules" class="tab-panel">
+      <div class="card">
+        <div class="field-row">
+          <label>Rules file</label>
+          <input id="r-path" type="text" placeholder="No file selected">
+          <button class="btn" id="btn-rules-browse">Browse&hellip;</button>
+          <button class="btn" id="btn-rules-load">Load</button>
+          <button class="btn" id="btn-rules-new">New</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="defaults-row">
+          <span class="field-label">Mode</span>
+          <label class="pill"><input type="radio" name="r-mode" value="cut" checked><span>Cut</span></label>
+          <label class="pill"><input type="radio" name="r-mode" value="mute"><span>Mute</span></label>
+          <label class="pill"><input type="radio" name="r-mode" value="beep"><span>Beep</span></label>
+          <label class="pill"><input type="radio" name="r-mode" value="replace"><span>Replace</span></label>
+          <span class="field-label">Padding cut (s)</span>
+          <input id="r-padding-cut" type="text" class="small" value="0.03">
+          <span class="field-label">Padding mute/beep/replace (s)</span>
+          <input id="r-padding-mute" type="text" class="small" value="0.05">
+        </div>
+        <div class="field-row">
+          <label>Replace clip</label>
+          <input id="r-replace-with" type="text" placeholder="Default audio clip for Replace rules (optional)">
+          <button class="btn" id="btn-pick-default-clip">Browse&hellip;</button>
+        </div>
+        <div class="defaults-row beep-row">
+          <span class="field-label">Beep</span>
+          <label class="pill"><input type="radio" name="r-beep-wave" value="sine" checked><span>Sine</span></label>
+          <label class="pill"><input type="radio" name="r-beep-wave" value="square"><span>Square</span></label>
+          <label class="pill"><input type="radio" name="r-beep-wave" value="triangle"><span>Triangle</span></label>
+          <label class="pill"><input type="radio" name="r-beep-wave" value="sawtooth"><span>Sawtooth</span></label>
+          <span class="field-label">Pitch (Hz)</span>
+          <input id="r-beep-freq" type="text" class="small" value="1000">
+          <span class="field-label">Volume (%)</span>
+          <input id="r-beep-volume" type="text" class="small" value="100">
+          <button class="btn" id="btn-beep-preview">&#9654; Preview</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="fused-words-header">
+          <span class="field-label">Fused words</span>
+          <span class="hint-text">WhisperX sometimes transcribes a phrase as one merged word (e.g. "kitkat").
+            List how to split each one into separate words here; they are re-aligned
+            automatically whenever you run or dry-run.</span>
+        </div>
+        <div id="fused-words-rows"></div>
+        <button class="btn" id="btn-add-fused-word">+ Add Fused Word</button>
+      </div>
+
+      <div class="rules-actions">
+        <button class="btn accent" id="btn-add-rule">+ Add Rule</button>
+        <button class="btn accent" id="btn-save-rules">Save</button>
+      </div>
+
+      <div id="cards" class="cards"></div>
+    </section>
+  </main>
+
+<script src="app.js"></script>
+</body>
+</html>

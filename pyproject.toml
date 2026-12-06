@@ -1,0 +1,28 @@
+[project]
+name = "bowdler"
+dynamic = ["version"]
+description = "Remove or mute specific words from audiobooks using WhisperX word-level transcripts."
+requires-python = ">=3.10"
+dependencies = [
+    "pyyaml>=6.0",
+    "pywebview>=6.0",
+    "pygobject>=3.50; sys_platform == 'linux'",
+    "pycairo>=1.26; sys_platform == 'linux'",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+bowdler = "bowdler.cli:main"
+bowdler-gui = "bowdler.gui.app:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/bowdler/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bowdler"]
