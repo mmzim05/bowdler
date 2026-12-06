@@ -159,3 +159,34 @@ def test_every_beep_waveform_renders_at_its_pitch(tmp_path, waveform):
     # 500 Hz crosses zero ~1000 times a second: rate ~ 1000/44100
     rate = float(stats.split("Zero crossings rate:")[1].split()[0])
     assert rate == pytest.approx(1000 / 44100, rel=0.1)
+
+
+def _packet_checksums(path: Path) -> list[str]:
+    out = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a", "-c", "copy", "-f", "framecrc", "-"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return [line.split()[-1] for line in out.splitlines() if line and not line.startswith("#")]
+
+
+def test_cut_mode_copies_audio_packets_without_reencoding(tmp_path):
+    source, transcript, rules = _setup(tmp_path)
+    output = tmp_path / "clean.m4b"
+
+    run(PipelineConfig(audio=source, transcript=transcript, rules=rules, output=output, mode="cut"))
+
+    kept = _packet_checksums(output)
+    original = _packet_checksums(source)
+    assert set(kept) <= set(original)
+    assert len(kept) < len(original)
+
+
+def test_reencode_flag_changes_the_audio_packets(tmp_path):
+    source, transcript, rules = _setup(tmp_path)
+    output = tmp_path / "clean.m4b"
+
+    run(PipelineConfig(audio=source, transcript=transcript, rules=rules, output=output, mode="cut", reencode=True))
+
+    assert not set(_packet_checksums(output)) <= set(_packet_checksums(source))

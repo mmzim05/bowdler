@@ -42,6 +42,9 @@ def _build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--context-words", type=int, default=4)
     run_parser.add_argument("--keep-intermediate", action="store_true")
     run_parser.add_argument("--dry-run", action="store_true")
+    run_parser.add_argument(
+        "--reencode", action="store_true", help="re-encode even when a cut-only run could copy the audio untouched"
+    )
     run_parser.add_argument("--fixes", type=Path, help="extra ranges found by 'verify' to also filter")
     run_parser.add_argument("--edits-out", type=Path, help="write the timeline sidecar 'verify' needs here")
     run_parser.add_argument("--log-level", default="INFO")
@@ -92,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         dry_run=args.dry_run,
         fixes=args.fixes,
         edits_out=args.edits_out,
+        reencode=args.reencode,
     )
     run(config)
     return 0

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import encode, mute, remux, render
+from . import copycut, encode, mute, remux, render
 from .chapters import shift_chapters, write_ffmetadata
 from .ffprobe import probe
 from .matcher import Match, find_matches
@@ -38,6 +38,8 @@ class PipelineConfig:
     """Extra source-time ranges found by `verify` (see verify.write_fixes)."""
     edits_out: Path | None = None
     """Where to write the timeline sidecar `verify` needs."""
+    reencode: bool = False
+    """Re-encode even when a cut-only run could copy the audio untouched."""
 
 
 def default_output_path(audio_path: str | Path) -> Path:
@@ -128,6 +130,15 @@ def run(config: PipelineConfig) -> None:
         padded += _fix_ranges(config.fixes, resolver, duration)
     ranges = merge_ranges(padded)
 
+    # Cut-only runs on AAC in an mp4 file copy the audio instead of
+    # re-encoding it, which means cutting on packet boundaries.
+    format_flag = encode.choose_output_format_flag(output)
+    copy_grid = None
+    if ranges and not config.reencode and format_flag == "ipod" and all(r.action == "cut" for r in ranges):
+        copy_grid = copycut.probe_grid(audio)
+    if copy_grid is not None:
+        ranges = copycut.snap_ranges(ranges, copy_grid, duration)
+
     log_summary(ranges)
 
     clip_durations = {}
@@ -142,7 +153,6 @@ def run(config: PipelineConfig) -> None:
         return
 
     codec = encode.choose_codec(output)
-    format_flag = encode.choose_output_format_flag(output)
     bitrate = encode.format_bitrate(encode.choose_bitrate_bps(probe_result))
     # Mute-only runs keep every sample in place; anything else rebuilds the timeline.
     mute_only = all(r.action == "mute" for r in ranges)
@@ -153,7 +163,15 @@ def run(config: PipelineConfig) -> None:
         chapters_path: Path | None = None
         clip_paths = list(render.clip_inputs(edits))
 
-        if ranges:
+        if copy_grid is not None:
+            concat_path = tmp_dir / "concat.txt"
+            concat_path.write_text(
+                copycut.build_concat_script(audio, copycut.keep_spans(ranges, duration), duration)
+            )
+            if probe_result.chapters:
+                chapters_path = tmp_dir / "chapters.txt"
+                write_ffmetadata(shift_chapters(probe_result.chapters, ranges, clip_durations), chapters_path)
+        elif ranges:
             filter_path = tmp_dir / "filter.txt"
             if mute_only:
                 filter_path.write_text(mute.build_filter_script(ranges))
@@ -177,7 +195,13 @@ def run(config: PipelineConfig) -> None:
         # (see render.build_command / mute.build_command for why), then
         # reattach cover art in a separate, simple stream-copy remux.
         filtered_audio_path = tmp_dir / ("filtered-audio" + Path(output).suffix)
-        if mute_only:
+        step_label = "Step 2/3: Filtering & encoding audio"
+        if copy_grid is not None:
+            audio_command = copycut.build_command(
+                concat_path, audio, chapters_path, filtered_audio_path, copy_grid, format_flag
+            )
+            step_label = "Step 2/3: Cutting audio (no re-encode)"
+        elif mute_only:
             audio_command = mute.build_command(audio, filter_path, filtered_audio_path, codec, bitrate, format_flag)
         else:
             audio_command = render.build_command(
@@ -187,7 +211,7 @@ def run(config: PipelineConfig) -> None:
         # replacement clips make a different length from the input.
         output_duration = edits[-1].out_end - edits[-1].src_end + duration if edits else duration
 
-        run_with_progress(audio_command, label="Step 2/3: Filtering & encoding audio", total_duration=output_duration)
+        run_with_progress(audio_command, label=step_label, total_duration=output_duration)
 
         if config.keep_intermediate:
             filtered_audio_path = _persist(filtered_audio_path, output, "audio-only" + Path(output).suffix)

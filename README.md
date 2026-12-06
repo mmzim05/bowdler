@@ -306,11 +306,18 @@ Step 2/3: Filtering & encoding audio: [########----------------------]  26.4%  0
 Step 3/3: Reattaching cover art & metadata: [##############################] 100.0%  ...
 ```
 
-Step 2 is the slow one (the actual re-encode); step 3 is a fast lossless
-remux that reattaches cover art. Cut mode's step 2 is noticeably slower
-than mute mode's for the same book — its `concat` filter graph scales
-worse with match count, so it's the one to watch for a rough ETA on a
-long book with many matches.
+Step 2 is the slow one when it re-encodes; step 3 is a fast lossless
+remux that reattaches cover art.
+
+**Cut-only runs on `.m4b`/`.m4a` AAC audio are not re-encoded.** Step 2
+reads "Cutting audio (no re-encode)": the source's AAC packets are copied
+unchanged and the kept spans are spliced together, so the sound, bitrate
+and sample rate stay exactly as in the original, and a whole book takes
+under a minute. Each cut is widened outward to the next packet boundary
+(1024 samples, about 46 ms at 22.05 kHz) so no part of a filtered word is
+left behind. Only the packet at each splice decodes differently. Runs
+with mute, beep or replace edits, mp3 files, and `--reencode` use the
+slower re-encode, which also makes cut mode scale worse with match count.
 
 ## 6. Verify
 
