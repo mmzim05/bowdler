@@ -27,9 +27,13 @@ from .progress import extract_percent, extract_progress_label, extract_whisperx_
 from .rules_editor import load_rules_document, new_rules_document, save_rules_document, validate_rule
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-WHISPERX_PYTHON = PROJECT_ROOT / "whisperx-env" / "bin" / "python"
+# Code lives in PROJECT_ROOT; the rules and the WhisperX env belong to the
+# user. They sit next to the code unless BOWDLER_HOME says otherwise (the
+# AppImage's code is read-only).
+DATA_ROOT = Path(os.environ.get("BOWDLER_HOME", PROJECT_ROOT))
+WHISPERX_PYTHON = DATA_ROOT / "whisperx-env" / "bin" / "python"
 SPLIT_FUSED_WORDS_SCRIPT = PROJECT_ROOT / "scripts" / "split_fused_words.py"
-DEFAULT_RULES = PROJECT_ROOT / "rules" / "blasphemy-filter.yaml"
+DEFAULT_RULES = DATA_ROOT / "rules" / "blasphemy-filter.yaml"
 
 AUDIO_FILETYPES = ("Audio (*.m4b;*.m4a;*.mp3)", "All files (*.*)")
 JSON_FILETYPES = ("JSON (*.json)", "All files (*.*)")
@@ -132,8 +136,10 @@ class Api:
     def restart_app(self) -> dict:
         if self._process is not None and self._process.poll() is None:
             return {"ok": False, "error": "Wait for the running job first."}
+        appimage = update.appimage_path()
+        command = [str(appimage)] if appimage else [sys.executable, "-m", "bowdler.gui.app"]
         subprocess.Popen(
-            [sys.executable, "-m", "bowdler.gui.app"],
+            command,
             cwd=PROJECT_ROOT,
             start_new_session=True,
         )

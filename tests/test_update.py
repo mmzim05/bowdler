@@ -10,6 +10,11 @@ import pytest
 from bowdler import update
 
 
+@pytest.fixture(autouse=True)
+def not_appimage(monkeypatch):
+    monkeypatch.delenv("APPIMAGE", raising=False)
+
+
 def test_is_newer():
     assert update.is_newer("0.2.1", "0.2.0")
     assert update.is_newer("1.0.0", "0.9.9")
@@ -147,3 +152,40 @@ def test_latest_reads_tag(monkeypatch):
     monkeypatch.setattr(update, "_gh", lambda args, cwd=None: "oops\n")
     with pytest.raises(update.UpdateError):
         update.latest()
+
+
+def make_appimage_release(folder: Path, version: str, body: bytes):
+    image = folder / update.appimage_asset(version)
+    image.write_bytes(body)
+    digest = hashlib.sha256(body).hexdigest()
+    (folder / f"{image.name}.sha256").write_text(f"{digest}  {image.name}\n")
+
+
+@pytest.fixture
+def appimage(tmp_path, monkeypatch):
+    image = tmp_path / "apps" / "Bowdler.AppImage"
+    image.parent.mkdir()
+    image.write_bytes(b"old")
+    monkeypatch.setenv("APPIMAGE", str(image))
+    return image
+
+
+def test_kind_detects_appimage(appimage, tmp_path):
+    assert update.kind(tmp_path) == update.KIND_APPIMAGE
+
+
+def test_install_replaces_appimage(appimage, fake_gh, tmp_path):
+    make_appimage_release(fake_gh, "0.3.0", b"new")
+    update.install("0.3.0", tmp_path)
+    assert appimage.read_bytes() == b"new"
+    assert appimage.stat().st_mode & 0o111
+    assert not list(appimage.parent.glob(".update-*"))
+
+
+def test_install_rejects_bad_appimage_checksum(appimage, fake_gh, tmp_path):
+    make_appimage_release(fake_gh, "0.3.0", b"new")
+    checksum = fake_gh / f"{update.appimage_asset('0.3.0')}.sha256"
+    checksum.write_text("0" * 64 + "  x\n")
+    with pytest.raises(update.UpdateError, match="checksum"):
+        update.install("0.3.0", tmp_path)
+    assert appimage.read_bytes() == b"old"

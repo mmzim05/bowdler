@@ -22,8 +22,18 @@ This puts the app in `~/.local/share/bowdler`, adds `bowdler` and
 starts from your app launcher. Set `SKIP_WHISPERX=1` to skip the large
 WhisperX/torch install if you only filter with existing transcripts.
 
+**AppImage:** each release also carries `Bowdler-<version>-x86_64.AppImage`.
+Download it, `chmod +x` it and run it. It bundles Python and the app, and
+uses the host's GTK, WebKitGTK (`webkit2gtk-4.1`) and `ffmpeg`. Your rules
+file and the WhisperX environment live in `~/.local/share/bowdler` (set
+`BOWDLER_HOME` to move them). Create the WhisperX environment once with
+`Bowdler.AppImage --setup-whisperx`; run the command line with
+`Bowdler.AppImage --cli ...`. The in-app updater replaces the AppImage
+file itself. Build one with `scripts/build-appimage.sh` (needs
+`appimagetool`).
+
 **Rules:** the app starts with `rules/blasphemy-filter.yaml` in its install
-folder if it exists. That file is your own word list and is not part of the
+folder (or in `BOWDLER_HOME`) if it exists. That file is your own word list and is not part of the
 repository: copy `rules/rules.example.yaml` to that name and edit it, or
 build one in the Rules tab.
 

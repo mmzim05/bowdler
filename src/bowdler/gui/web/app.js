@@ -162,7 +162,7 @@ function requireFields(pairs) {
 // audiobook's transcript should fill the Transcript field, not the output's.
 async function startTranscribe(audioPath, fillTranscriptField = true) {
   if (!(await pywebview.api.whisperx_available())) {
-    alert("WhisperX not found. Set up the project-local WhisperX venv first (see README.md).");
+    alert("WhisperX not found. Set up the WhisperX venv first (see README.md; the AppImage does it with --setup-whisperx).");
     return null;
   }
   logLine(`$ transcribe ${audioPath}`, "log-cmd");
@@ -783,7 +783,7 @@ async function setUpUpdates() {
   const info = await pywebview.api.get_version();
   $("version-label").textContent = `v${info.version}`;
   // A git checkout updates with git.
-  if (info.kind !== "self") return;
+  if (info.kind !== "self" && info.kind !== "appimage") return;
   updateButton.hidden = false;
   await checkForUpdate(true);
 }

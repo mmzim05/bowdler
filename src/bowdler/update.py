@@ -9,13 +9,16 @@ extracts them, checks the source reports the expected version, then swaps
 the files in. The running process keeps its loaded modules; the new
 version starts at the next launch. Your rules file is never touched.
 
-Only a copy installed by install.sh updates itself. A git checkout
-updates with git.
+Only a copy installed by install.sh or run as an AppImage updates
+itself. A git checkout updates with git. An AppImage downloads
+Bowdler-<version>-x86_64.AppImage (and its .sha256) from the same
+release and replaces the running file.
 """
 
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -27,6 +30,7 @@ REPO = "mmzim05/bowdler"
 
 KIND_SELF = "self"
 KIND_SOURCE = "source"
+KIND_APPIMAGE = "appimage"
 
 # What a release replaces. Anything else in the install (rules, venvs,
 # transcripts) belongs to the user.
@@ -53,8 +57,20 @@ def asset_name(version: str) -> str:
     return f"bowdler-{version}.tar.gz"
 
 
+def appimage_asset(version: str) -> str:
+    return f"Bowdler-{version}-x86_64.AppImage"
+
+
+def appimage_path() -> Path | None:
+    """The AppImage file this process runs from, or None."""
+    path = os.environ.get("APPIMAGE")
+    return Path(path) if path else None
+
+
 def kind(root: Path) -> str:
     """How the copy at root was installed."""
+    if appimage_path() is not None:
+        return KIND_APPIMAGE
     if (root / ".git").exists():
         return KIND_SOURCE
     return KIND_SELF
@@ -116,9 +132,10 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _download(version: str, folder: Path) -> Path:
-    """Download the release archive and check it against its .sha256."""
-    name = asset_name(version)
+def _download(version: str, folder: Path, name: str | None = None) -> Path:
+    """Download a release asset (the archive by default) and check it
+    against its .sha256."""
+    name = name or asset_name(version)
     _gh(
         [
             "release", "download", f"v{version}",
@@ -214,8 +231,22 @@ def _dependency_state(root: Path) -> list[bytes | None]:
     ]
 
 
+def _install_appimage(version: str, target: Path) -> None:
+    """Replace the AppImage at target with the one from release version."""
+    with tempfile.TemporaryDirectory(prefix=".update-", dir=target.parent) as work:
+        new = _download(version, Path(work), appimage_asset(version))
+        new.chmod(0o755)
+        try:
+            os.replace(new, target)
+        except OSError as error:
+            raise UpdateError(f"Could not replace {target}: {error}") from error
+
+
 def install(version: str, root: Path) -> None:
-    """Download release version and swap it into root."""
+    """Download release version and swap it into root (or over the AppImage)."""
+    if kind(root) == KIND_APPIMAGE:
+        _install_appimage(version, appimage_path())
+        return
     if kind(root) != KIND_SELF:
         raise UpdateError("This copy updates with git, not the updater.")
     with tempfile.TemporaryDirectory(prefix=".update-", dir=root) as work:

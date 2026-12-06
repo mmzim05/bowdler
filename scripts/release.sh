@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Publishes the version in src/bowdler/__init__.py as a GitHub
 # release: packs the app into bowdler-<version>.tar.gz plus its
-# .sha256 (what the in-app updater downloads), tags v<version> and
+# .sha256 and the AppImage plus its .sha256 (what the in-app updater
+# downloads), tags v<version> and
 # creates the release with gh. Raise the version and commit first.
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -35,7 +36,11 @@ archive="bowdler-$version.tar.gz"
 git archive --format=tar HEAD "${PAYLOAD[@]}" | gzip -n >"$stage/$archive"
 (cd "$stage" && sha256sum "$archive" >"$archive.sha256")
 
+scripts/build-appimage.sh
+image="Bowdler-$version-x86_64.AppImage"
+
 git tag "v$version"
 git push origin "v$version"
 gh release create "v$version" "$stage/$archive" "$stage/$archive.sha256" \
+  "build/$image" "build/$image.sha256" \
   --title "v$version" --generate-notes

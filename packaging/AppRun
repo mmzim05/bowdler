@@ -1,0 +1,29 @@
+#!/bin/sh
+# Entry point of the Bowdler AppImage.
+#   Bowdler.AppImage                   start the app
+#   Bowdler.AppImage --cli ARGS...     run the bowdler command line
+#   Bowdler.AppImage --setup-whisperx  create the WhisperX environment
+# The rules file and the WhisperX environment live in $BOWDLER_HOME
+# (default ~/.local/share/bowdler), never inside the AppImage.
+
+HERE="$(dirname "$(readlink -f "$0")")"
+export BOWDLER_HOME="${BOWDLER_HOME:-$HOME/.local/share/bowdler}"
+export PYTHONPATH="$HERE/usr/share/bowdler/src:$HERE/usr/lib/site-packages"
+export PATH="$HERE/usr/bin:$PATH"
+PYTHON="$HERE/usr/python/bin/python3"
+
+case "${1:-}" in
+  --cli)
+    shift
+    exec "$PYTHON" -m bowdler.cli "$@"
+    ;;
+  --setup-whisperx)
+    mkdir -p "$BOWDLER_HOME"
+    uv python install 3.12 || exit 1
+    uv venv --python 3.12 "$BOWDLER_HOME/whisperx-env" || exit 1
+    exec uv pip install --python "$BOWDLER_HOME/whisperx-env/bin/python" whisperx
+    ;;
+  *)
+    exec "$PYTHON" -m bowdler.gui.app "$@"
+    ;;
+esac

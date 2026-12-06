@@ -19,9 +19,20 @@ import webview  # noqa: E402
 from .api import Api  # noqa: E402
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+WINDOW_CLASS = "bowdler-gui"
+
+
+def name_window_class() -> None:
+    """Make the desktop entry's StartupWMClass match however we launch."""
+    try:
+        from gi.repository import GLib
+    except ImportError:
+        return
+    GLib.set_prgname(WINDOW_CLASS)
 
 
 def main() -> int:
+    name_window_class()
     api = Api()
     window = webview.create_window(
         "bowdler",
